@@ -2864,7 +2864,6 @@ class StructuredProfiler(BaseProfiler):
         # Numpy arrays allocate to heap and can be shared between processes
         # Non-locking multiprocessing fails on machines without POSIX (windows)
         # The function handles that situation, but will be single process
-        # Newly introduced features (python3.8) improves the situation
         sample_ids: np.ndarray = np.array(sample_ids)  # type: ignore
 
         # Record the previous mean/std values of columns that need to

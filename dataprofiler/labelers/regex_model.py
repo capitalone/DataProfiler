@@ -103,8 +103,6 @@ class RegexModel(BaseModel, metaclass=AutoSubRegistrationMeta):
         :type parameters: dict
         :return: None
         """
-        _retype = type(re.compile("pattern for py 3.6 & 3.7"))
-
         errors = []
 
         list_of_necessary_params = [
@@ -139,7 +137,7 @@ class RegexModel(BaseModel, metaclass=AutoSubRegistrationMeta):
                         )
                     else:
                         for i in range(len(value[key])):
-                            if not isinstance(value[key][i], (_retype, str)):
+                            if not isinstance(value[key][i], (re.Pattern, str)):
                                 errors.append(
                                     "`{}`, pattern `{}' was not a valid regex "
                                     "pattern (re.Pattern, str)".format(key, i)

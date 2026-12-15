@@ -168,7 +168,7 @@ Possible `options`:
 Data Using an AWS S3 URI
 ========================
 
-Data class for loading datasets from AWS S3 URI. Specified by passing in 
+Data class for loading datasets from AWS S3 URI. Specified by passing in
 any valid bucket path that points to one of the valid data types.
 
 `Data('s3a://my-bucket/file_name.txt')`
@@ -182,3 +182,37 @@ Possible `options`:
   * `AWS_SECRET_ACCESS_KEY`
   * `AWS_SESSION_TOKEN`
   * `AWS_REGION` (default `us-east-1`)
+  * `endpoint_url` (optional, default `None`): custom endpoint for S3-compatible
+    storage. See below.
+
+Data Using an S3-Compatible Store (e.g. IBM Cloud Object Storage)
+=================================================================
+
+Object stores that implement the S3 API, such as IBM Cloud Object Storage (COS)
+or MinIO, can be read with the same `s3://` URI by setting `endpoint_url` in
+`storage_options`. For IBM COS, use HMAC credentials (an access key ID and a
+secret access key) and the endpoint for your bucket's location. Do not
+hard-code credentials in source files; read them from environment variables or
+a secrets manager.
+
+.. code-block:: python
+
+    import os
+    import dataprofiler as dp
+
+    data = dp.Data(
+        "s3://my-bucket/file_name.csv",
+        options={
+            "storage_options": {
+                "aws_access_key_id": os.environ["COS_HMAC_ACCESS_KEY_ID"],
+                "aws_secret_access_key": os.environ["COS_HMAC_SECRET_ACCESS_KEY"],
+                "region_name": "us-south",
+                "endpoint_url": "https://<your-cos-s3-endpoint>",
+            }
+        },
+    )
+
+If `endpoint_url` is not given, recent versions of boto3 may also read the
+endpoint from the `AWS_ENDPOINT_URL` environment variable; setting
+`endpoint_url` explicitly is the most portable option. IBM IAM API key / token
+authentication is not supported; only HMAC credentials are.

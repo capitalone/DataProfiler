@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 import requests
 
+from dataprofiler.data_readers.csv_data import CSVData
 from dataprofiler.data_readers.data import Data
 from dataprofiler.data_readers.text_data import TextData
 
@@ -189,6 +190,43 @@ class TestDataReadFromURL(unittest.TestCase):
             aws_secret_access_key="<YOUR_SECRET_KEY>",
             aws_session_token=None,
             region_name=region_name,
+            endpoint_url=None,
+        )
+
+    @patch("boto3.client")
+    @patch(
+        "os.environ",
+        {
+            "AWS_ACCESS_KEY_ID": "<YOUR_ACCESS_KEY>",
+            "AWS_SECRET_ACCESS_KEY": "<YOUR_SECRET_KEY>",
+        },
+    )
+    def test_read_s3_uri_with_custom_endpoint(self, mock_boto3_client):
+        # S3-compatible storage (e.g. IBM Cloud Object Storage) via endpoint_url
+        endpoint_url = "https://s3.example.invalid"
+
+        custom_response = {"Body": MagicMock()}
+        custom_response["Body"].read.return_value = (
+            b"id,name,balance\n1,a,10.5\n2,b,20.0\n3,c,30.25\n4,d,40.0\n"
+        )
+        mock_boto3_client.return_value.get_object.return_value = custom_response
+
+        data_obj = Data(
+            "s3://my-bucket/my_file.csv",
+            options={"storage_options": {"endpoint_url": endpoint_url}},
+        )
+
+        self.assertEqual(type(data_obj), CSVData)
+        mock_boto3_client.assert_called_with(
+            "s3",
+            aws_access_key_id="<YOUR_ACCESS_KEY>",
+            aws_secret_access_key="<YOUR_SECRET_KEY>",
+            aws_session_token=None,
+            region_name="us-east-1",
+            endpoint_url=endpoint_url,
+        )
+        mock_boto3_client.return_value.get_object.assert_called_with(
+            Bucket="my-bucket", Key="my_file.csv"
         )
 
 

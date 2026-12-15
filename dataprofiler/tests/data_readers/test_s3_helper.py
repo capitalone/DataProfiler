@@ -24,6 +24,7 @@ class TestS3Helper(unittest.TestCase):
             aws_secret_access_key=aws_secret_access_key,
             aws_session_token=None,
             region_name=region_name,
+            endpoint_url=None,
         )
 
     @patch("boto3.client")
@@ -45,6 +46,7 @@ class TestS3Helper(unittest.TestCase):
             aws_secret_access_key="<YOUR_SECRET_KEY>",
             aws_session_token=None,
             region_name=region_name,
+            endpoint_url=None,
         )
 
     @patch("boto3.client")
@@ -60,6 +62,7 @@ class TestS3Helper(unittest.TestCase):
             aws_secret_access_key=None,
             aws_session_token=None,
             region_name="us-west-1",
+            endpoint_url=None,
         )
 
     @patch("boto3.client")
@@ -83,6 +86,7 @@ class TestS3Helper(unittest.TestCase):
             aws_secret_access_key=aws_secret_access_key,
             aws_session_token=None,
             region_name=region_name,
+            endpoint_url=None,
         )
 
     @patch("boto3.client")
@@ -99,6 +103,28 @@ class TestS3Helper(unittest.TestCase):
             aws_secret_access_key=None,
             aws_session_token=None,
             region_name=region_name,
+            endpoint_url=None,
+        )
+
+    @patch("boto3.client")
+    def test_create_s3_client_with_custom_endpoint_url(self, mock_boto3_client):
+        # S3-compatible storage such as IBM Cloud Object Storage
+        endpoint_url = "https://s3.example.invalid"
+
+        S3Helper.create_s3_client(
+            aws_access_key_id="<YOUR_ACCESS_KEY>",
+            aws_secret_access_key="<YOUR_SECRET_KEY>",
+            region_name="us-south",
+            endpoint_url=endpoint_url,
+        )
+
+        mock_boto3_client.assert_called_with(
+            "s3",
+            aws_access_key_id="<YOUR_ACCESS_KEY>",
+            aws_secret_access_key="<YOUR_SECRET_KEY>",
+            aws_session_token=None,
+            region_name="us-south",
+            endpoint_url=endpoint_url,
         )
 
     def test_is_s3_uri_failure_logger_check(self):

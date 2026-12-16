@@ -175,15 +175,21 @@ any valid bucket path that points to one of the valid data types.
 
 Possible `options`:
 
-* `storage_options`: must be a dictionary where the keys for boto3 initialization are set
-  If `storage_options` is provided in `options`, the below variables are retrieved from the dictionary provided. Otherwise, will retrieve from `environment variables <https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html#environment-variables>`_.
-  
-  * `AWS_ACCESS_KEY_ID`
-  * `AWS_SECRET_ACCESS_KEY`
-  * `AWS_SESSION_TOKEN`
-  * `AWS_REGION` (default `us-east-1`)
+* `storage_options`: must be a dictionary of keyword arguments used to create the
+  boto3 S3 client. The supported keys are listed below. Any key that is not
+  provided falls back to the `environment variables <https://boto3.amazonaws.com/v1/documentation/api/latest/guide/credentials.html#environment-variables>`_
+  shown in parentheses.
+
+  * `aws_access_key_id` (`AWS_ACCESS_KEY_ID`)
+  * `aws_secret_access_key` (`AWS_SECRET_ACCESS_KEY`)
+  * `aws_session_token` (`AWS_SESSION_TOKEN`)
+  * `region_name` (`AWS_REGION`, default `us-east-1`). Only `region_name` and
+    `AWS_REGION` are used; `AWS_DEFAULT_REGION` is ignored.
   * `endpoint_url` (optional, default `None`): custom endpoint for S3-compatible
     storage. See below.
+
+  If credentials are still unset after these fallbacks, boto3's default
+  credential lookup (for example, an attached IAM role) is used.
 
 Data Using an S3-Compatible Store (e.g. IBM Cloud Object Storage)
 =================================================================
@@ -194,6 +200,16 @@ or MinIO, can be read with the same `s3://` URI by setting `endpoint_url` in
 secret access key) and the endpoint for your bucket's location. Do not
 hard-code credentials in source files; read them from environment variables or
 a secrets manager.
+
+* Provide the HMAC credentials explicitly in `storage_options`, as in the
+  example below. If they are omitted, `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` from the environment are
+  used, and AWS credentials could then be sent to the non-AWS endpoint.
+* Use an `https://` endpoint for real cloud connections. Plain `http://`
+  sends data and signed requests unencrypted and should only be used for
+  local testing.
+* Set `region_name` explicitly for your bucket's location. If it is omitted,
+  `AWS_REGION` is used, and then `us-east-1`.
 
 .. code-block:: python
 

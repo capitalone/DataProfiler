@@ -15,7 +15,7 @@ import scipy.stats as st
 from packaging import version
 
 from ..data_readers.graph_data import GraphData
-from . import profiler_utils
+from . import _safe_pickle, profiler_utils
 from .base_column_profilers import BaseColumnProfiler
 from .profiler_options import ProfilerOptions
 
@@ -570,9 +570,9 @@ class GraphProfiler:
         :return: GraphProfiler being loaded
         :rtype: GraphProfiler
         """
-        # Load profile from disk
+        # Load profile from disk, resolving only the globals profiles use
         with open(filepath, "rb") as infile:
-            data = pickle.load(infile)
+            data = _safe_pickle.restricted_load(infile)
 
         profiler = cls(data=None, options=None)
 

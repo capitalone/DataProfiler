@@ -416,12 +416,12 @@ def read_csv_df(
     if len(selected_columns) > 0:
         args["usecols"] = selected_columns
 
-    # account for py3.6 requirement for pandas, can remove if >= py3.7
+    # wrap/open inputs manually so pandas does not close the underlying stream
     is_buf_wrapped = False
     is_file_open = False
     if isinstance(file_path, BytesIO):
         # a BytesIO stream has to be wrapped in order to properly be detached
-        # in 3.6 this avoids read_csv wrapping the stream and closing too early
+        # this avoids read_csv wrapping the stream and closing too early
         file_path = TextIOWrapper(file_path, encoding=encoding)
         is_buf_wrapped = True
     elif isinstance(file_path, str):

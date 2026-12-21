@@ -21,7 +21,7 @@ class TestReportHelperClass(unittest.TestCase):
         try:
             x = _prepare_report(test_dict, output_format="serIaliZable")
             json.dumps(x)
-        except:
+        except Exception:
             self.fail("serialize_report not json serializable")
 
     def test_omit_keys_in_report(self):

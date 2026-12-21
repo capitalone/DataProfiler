@@ -61,8 +61,8 @@ class Data:
                 "In memory data must be specified as a specific data type."
             )
 
-        if not options:
-            options = dict()
+        # copy so that popping below never mutates the caller's options dict
+        options = dict(options) if options else dict()
 
         if is_valid_url(input_file_path):
             if S3Helper.is_s3_uri(input_file_path, logger=logger):

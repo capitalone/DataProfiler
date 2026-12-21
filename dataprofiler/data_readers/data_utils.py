@@ -971,6 +971,7 @@ class S3Helper:
         aws_secret_access_key: Optional[str],
         aws_session_token: Optional[str],
         region_name: Optional[str],
+        endpoint_url: Optional[str] = None,
     ) -> boto3.client:
         return boto3.client(
             "s3",
@@ -978,6 +979,7 @@ class S3Helper:
             aws_secret_access_key=aws_secret_access_key,
             aws_session_token=aws_session_token,
             region_name=region_name,
+            endpoint_url=endpoint_url,
         )
 
     @staticmethod
@@ -986,6 +988,7 @@ class S3Helper:
         aws_secret_access_key: Optional[str] = None,
         aws_session_token: Optional[str] = None,
         region_name: Optional[str] = None,
+        endpoint_url: Optional[str] = None,
     ) -> boto3.client:
         """
         Create and return an S3 client.
@@ -996,6 +999,9 @@ class S3Helper:
             aws_session_token (str): The AWS session token
                 (optional, typically used for temporary credentials).
             region_name (str): The AWS region name (default is 'us-east-1').
+            endpoint_url (str): Optional custom endpoint URL for S3-compatible
+                storage such as IBM Cloud Object Storage or MinIO. If None,
+                boto3's default endpoint resolution is used.
 
         Returns:
             boto3.client: A S3 client instance.
@@ -1016,7 +1022,11 @@ class S3Helper:
         # Check if IAM roles for service accounts are available
         try:
             s3 = S3Helper._create_boto3_client(
-                aws_access_key_id, aws_secret_access_key, aws_session_token, region_name
+                aws_access_key_id,
+                aws_secret_access_key,
+                aws_session_token,
+                region_name,
+                endpoint_url,
             )
         except botocore.exceptions.NoCredentialsError:
             # IAM roles are not available, so fall back to provided credentials
@@ -1025,7 +1035,11 @@ class S3Helper:
                     "AWS access key ID and secret access key are required."
                 )
             s3 = S3Helper._create_boto3_client(
-                aws_access_key_id, aws_secret_access_key, aws_session_token, region_name
+                aws_access_key_id,
+                aws_secret_access_key,
+                aws_session_token,
+                region_name,
+                endpoint_url,
             )
 
         return s3

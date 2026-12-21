@@ -3,9 +3,11 @@ import unittest
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+import botocore.exceptions
 import pandas as pd
 import requests
 
+from dataprofiler.data_readers.csv_data import CSVData
 from dataprofiler.data_readers.data import Data
 from dataprofiler.data_readers.text_data import TextData
 
@@ -189,7 +191,145 @@ class TestDataReadFromURL(unittest.TestCase):
             aws_secret_access_key="<YOUR_SECRET_KEY>",
             aws_session_token=None,
             region_name=region_name,
+            endpoint_url=None,
         )
+
+    @patch("boto3.client")
+    @patch(
+        "os.environ",
+        {
+            "AWS_ACCESS_KEY_ID": "<YOUR_ACCESS_KEY>",
+            "AWS_SECRET_ACCESS_KEY": "<YOUR_SECRET_KEY>",
+        },
+    )
+    def test_read_s3_uri_with_custom_endpoint(self, mock_boto3_client):
+        # S3-compatible storage (e.g. IBM Cloud Object Storage) via endpoint_url
+        endpoint_url = "https://s3.example.invalid"
+
+        custom_response = {"Body": MagicMock()}
+        custom_response["Body"].read.return_value = (
+            b"id,name,balance\n1,a,10.5\n2,b,20.0\n3,c,30.25\n4,d,40.0\n"
+        )
+        mock_boto3_client.return_value.get_object.return_value = custom_response
+
+        data_obj = Data(
+            "s3://my-bucket/my_file.csv",
+            options={"storage_options": {"endpoint_url": endpoint_url}},
+        )
+
+        self.assertEqual(type(data_obj), CSVData)
+        mock_boto3_client.assert_called_with(
+            "s3",
+            aws_access_key_id="<YOUR_ACCESS_KEY>",
+            aws_secret_access_key="<YOUR_SECRET_KEY>",
+            aws_session_token=None,
+            region_name="us-east-1",
+            endpoint_url=endpoint_url,
+        )
+        mock_boto3_client.return_value.get_object.assert_called_with(
+            Bucket="my-bucket", Key="my_file.csv"
+        )
+
+    @patch("boto3.client")
+    @patch("os.environ", {})
+    def test_read_s3_uri_reuses_options_dict(self, mock_boto3_client):
+        # Regression: Data() must not mutate the caller's options dict, so the
+        # same options (with storage_options) can be reused across reads.
+        storage_options = {
+            "aws_access_key_id": "<YOUR_ACCESS_KEY>",
+            "aws_secret_access_key": "<YOUR_SECRET_KEY>",
+            "region_name": "us-south",
+            "endpoint_url": "https://s3.example.invalid",
+        }
+        options = {"storage_options": storage_options}
+
+        def make_response():
+            response = {"Body": MagicMock()}
+            response["Body"].read.return_value = b"id,name\n1,a\n2,b\n3,c\n4,d\n"
+            return response
+
+        mock_boto3_client.return_value.get_object.side_effect = [
+            make_response(),
+            make_response(),
+        ]
+
+        first = Data("s3://my-bucket/my_file.csv", options=options)
+        second = Data("s3://my-bucket/my_file.csv", options=options)
+
+        self.assertEqual(type(first), CSVData)
+        self.assertEqual(type(second), CSVData)
+        self.assertEqual(options, {"storage_options": storage_options})
+        self.assertEqual(mock_boto3_client.call_count, 2)
+        for call in mock_boto3_client.call_args_list:
+            self.assertEqual(call.kwargs["endpoint_url"], "https://s3.example.invalid")
+            self.assertEqual(call.kwargs["aws_access_key_id"], "<YOUR_ACCESS_KEY>")
+            self.assertEqual(call.kwargs["region_name"], "us-south")
+
+    @patch("boto3.client")
+    @patch("os.environ", {})
+    def test_read_s3_uri_with_hmac_region_and_endpoint_in_storage_options(
+        self, mock_boto3_client
+    ):
+        # HMAC keys, region and custom endpoint all supplied via storage_options
+        response = {"Body": MagicMock()}
+        response["Body"].read.return_value = b"id,name\n1,a\n2,b\n3,c\n4,d\n"
+        mock_boto3_client.return_value.get_object.return_value = response
+
+        data_obj = Data(
+            "s3://my-bucket/folder/my_file.csv",
+            options={
+                "storage_options": {
+                    "aws_access_key_id": "<YOUR_ACCESS_KEY>",
+                    "aws_secret_access_key": "<YOUR_SECRET_KEY>",
+                    "region_name": "us-south",
+                    "endpoint_url": "https://s3.example.invalid",
+                }
+            },
+        )
+
+        self.assertEqual(type(data_obj), CSVData)
+        mock_boto3_client.assert_called_once_with(
+            "s3",
+            aws_access_key_id="<YOUR_ACCESS_KEY>",
+            aws_secret_access_key="<YOUR_SECRET_KEY>",
+            aws_session_token=None,
+            region_name="us-south",
+            endpoint_url="https://s3.example.invalid",
+        )
+        mock_boto3_client.return_value.get_object.assert_called_once_with(
+            Bucket="my-bucket", Key="folder/my_file.csv"
+        )
+
+    @patch("boto3.client")
+    def test_read_s3_uri_get_object_errors_propagate(self, mock_boto3_client):
+        errors = [
+            botocore.exceptions.ClientError(
+                {"Error": {"Code": "AccessDenied", "Message": "Access Denied"}},
+                "GetObject",
+            ),
+            botocore.exceptions.ClientError(
+                {"Error": {"Code": "NoSuchBucket", "Message": "No such bucket"}},
+                "GetObject",
+            ),
+            botocore.exceptions.EndpointConnectionError(
+                endpoint_url="https://s3.example.invalid"
+            ),
+            botocore.exceptions.NoCredentialsError(),
+        ]
+        storage_options = {
+            "aws_access_key_id": "<YOUR_ACCESS_KEY>",
+            "aws_secret_access_key": "<YOUR_SECRET_KEY>",
+            "endpoint_url": "https://s3.example.invalid",
+        }
+
+        for error in errors:
+            with self.subTest(error=type(error).__name__):
+                mock_boto3_client.return_value.get_object.side_effect = error
+                with self.assertRaises(type(error)):
+                    Data(
+                        "s3://my-bucket/my_file.csv",
+                        options={"storage_options": storage_options},
+                    )
 
 
 if __name__ == "__main__":

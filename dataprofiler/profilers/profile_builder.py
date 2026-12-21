@@ -23,7 +23,7 @@ from .. import data_readers, dp_logging, rng_utils
 from ..data_readers.data import Data
 from ..labelers.base_data_labeler import BaseDataLabeler
 from ..labelers.data_labelers import DataLabeler
-from . import profiler_utils
+from . import _safe_pickle, profiler_utils
 from .column_profile_compilers import (
     BaseCompiler,
     ColumnDataLabelerCompiler,
@@ -1189,18 +1189,15 @@ class BaseProfiler:
                 "Please specify a valid load_method ('pickle','json' or None)"
             )
 
-        data: dict | None = None
-        try:
-            if load_method is None or load_method == "pickle":
-                with open(filepath, "rb") as infile:
-                    data = pickle.load(infile)
-        except pickle.UnpicklingError:
-            if load_method == "pickle":
-                raise ValueError("File is unable to be loaded as pickle.")
-        finally:
-            if data is None or load_method == "json":
-                with open(filepath) as infile:
-                    return load_profiler(json.load(infile), {})
+        with open(filepath, "rb") as infile:
+            if load_method is None:
+                load_method = "pickle" if _safe_pickle.is_pickle(infile) else "json"
+            if load_method == "json":
+                return load_profiler(json.loads(infile.read()), {})
+            try:
+                data: dict = _safe_pickle.load(infile)
+            except (pickle.UnpicklingError, EOFError) as e:
+                raise ValueError(f"File is unable to be loaded as pickle: {e}") from e
 
         # remove profiler class if it exists
         profiler_class: str | None = data.pop("profiler_class", None)

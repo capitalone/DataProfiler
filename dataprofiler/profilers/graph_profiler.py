@@ -15,7 +15,7 @@ import scipy.stats as st
 from packaging import version
 
 from ..data_readers.graph_data import GraphData
-from . import profiler_utils
+from . import _safe_pickle, profiler_utils
 from .base_column_profilers import BaseColumnProfiler
 from .profiler_options import ProfilerOptions
 
@@ -572,7 +572,10 @@ class GraphProfiler:
         """
         # Load profile from disk
         with open(filepath, "rb") as infile:
-            data = pickle.load(infile)
+            try:
+                data = _safe_pickle.load(infile)
+            except (pickle.UnpicklingError, EOFError) as e:
+                raise ValueError(f"File is unable to be loaded as pickle: {e}") from e
 
         profiler = cls(data=None, options=None)
 
